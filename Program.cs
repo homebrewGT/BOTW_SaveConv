@@ -14,12 +14,12 @@ namespace BOTW_SaveConv
         private static List<string> Items = new List<string>
         {"Item", "Weap", "Armo", "Fire", "Norm", "IceA", "Elec", "Bomb", "Anci", "Anim",
         "Obj_", "Game", "Dm_N", "Dm_A", "Dm_E", "Dm_P", "FldO", "Gano", "Gian", "Grea",
-        "KeyS", "Kokk", "Liza", "Mann", "Mori", "Npc_", "OctO", "Octa", "Octa", "arro",
+        "KeyS", "Kokk", "Liza", "Mann", "Mori", "Npc_", "OctO", "Octa", "arro",
         "Pict", "PutR", "Rema", "Site", "TBox", "TwnO", "Prie", "Dye0", "Dye1", "Map",
         "Play", "Oasi", "Cele", "Wolf", "Gata", "Ston", "Kaka", "Soji", "Hyru", "Powe",
         "Lana", "Hate", "Akka", "Yash", "Dung", "BeeH", "Boar", "Boko", "Brig", "DgnO" };
 
-        private static List<string> Hash = new List<string>
+        private static HashSet<string> Hash = new HashSet<string>
         {"7B74E117", "17E1747B", "D913B769", "69B713D9", "B666D246", "46D266B6", "021A6FF2",
          "F26F1A02", "FF74960F", "0F9674FF", "8932285F", "5F283289", "3B0A289B", "9B280A3B",
          "2F95768F", "8F76952F", "9C6CFD3F", "3FFD6C9C", "BBAC416B", "6B41ACBB", "CCAB71FD",
@@ -33,14 +33,46 @@ namespace BOTW_SaveConv
             if (File.Exists(AppDomain.CurrentDomain.BaseDirectory + "option.sav"))
             {
                 Console.WriteLine("BOTW_SaveConv" + Environment.NewLine);
-                Console.WriteLine("Make sure you made a backup of your save files in case the conversion fail." + Environment.NewLine);
+                Console.WriteLine("Converted copies will be written to a new 'converted' folder." + Environment.NewLine);
                 Console.WriteLine("Press Y to continue, press any other key to abort.");
                 if (Console.ReadKey().Key != ConsoleKey.Y)
                     Environment.Exit(0);
                 else
                     ClearLine();
 
-                foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory), "*.sav", SearchOption.AllDirectories))
+                string root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar);
+                string output = Path.Combine(root, "converted");
+                string partial = Path.Combine(root, "converted.partial");
+
+                if (Directory.Exists(output) || Directory.Exists(partial))
+                    Abort("A 'converted' or 'converted.partial' folder already exists. Move or delete it first.");
+
+                List<string> sources = Directory.EnumerateFiles(root, "*.sav", SearchOption.AllDirectories).ToList();
+
+                // check every file before writing anything
+                foreach (string source in sources)
+                {
+                    long length = new FileInfo(source).Length;
+                    if (length < 4 || length % 4 != 0)
+                        Abort(source + " is not a valid save file (unexpected size). Nothing was converted.");
+                }
+
+                byte[] header = File.ReadAllBytes(Path.Combine(root, "option.sav"));
+                if ((header[0] == 0) == (header[3] == 0))
+                    Abort("option.sav is not a recognized BOTW save. Nothing was converted.");
+
+                // only the copies are modified, the originals stay untouched
+                List<string> copies = new List<string>();
+                foreach (string source in sources)
+                {
+                    string copy = Path.Combine(partial, source.Substring(root.Length + 1));
+                    Directory.CreateDirectory(Path.GetDirectoryName(copy));
+                    File.Copy(source, copy);
+                    File.SetAttributes(copy, FileAttributes.Normal);
+                    copies.Add(copy);
+                }
+
+                foreach (string file in copies)
                 {
                     FileStream fs = new FileStream(file, FileMode.Open);
                     BinaryReader br = new BinaryReader(fs);
@@ -119,7 +151,9 @@ namespace BOTW_SaveConv
                     }
                     br.Close();
                 }
+                Directory.Move(partial, output);
                 Console.WriteLine(Environment.NewLine + "Conversion " + From + "->" + To + " done!");
+                Console.WriteLine("Converted saves are in the 'converted' folder. Your original files were not changed.");
             }
             else
             {
@@ -131,6 +165,13 @@ namespace BOTW_SaveConv
                 Environment.Exit(0);
             }
             Console.ReadLine();
+        }
+
+        private static void Abort(string message)
+        {
+            Console.WriteLine(message);
+            Console.ReadLine();
+            Environment.Exit(1);
         }
 
         public static void ClearLine()

@@ -2,6 +2,6 @@
 
 BOTW_SaveConv is a tool to convert Switch<->WiiU BOTW save files.
 
-Usage: Put 'BOTW_SaveConv.exe' into the root of the folder of your BOTW savegame, (which contain option.sav) and run it.
+Usage: Put 'BOTW_SaveConv.exe' into the root of the folder of your BOTW savegame, (which contain option.sav) and run it. Converted copies are written to a `converted` folder; your original files are not changed.
 
 **Note: Make sure both versions of BotW have the same update version**
